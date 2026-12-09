@@ -2,7 +2,7 @@
 // NOTE: This file uses .js extension while others use .jsx - inconsistent!
 // Also mixes different patterns
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import EpisodeList from "../components/EpisodeList";
 import { episodesApi } from "../services/api";
 
@@ -47,8 +47,8 @@ const pageStyles = {
   },
 };
 
-let episodeCache = null;
-let cacheTimestamp = null;
+const episodeCache = new Map();
+const CACHE_TTL_MS = 30000;
 
 // Functional component with hooks
 const Episodes = () => {
@@ -57,6 +57,7 @@ const Episodes = () => {
   const [selectedSeason, setSelectedSeason] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const latestRequestRef = useRef(0);
 
   // Extract unique seasons from episodes
   const extractSeasons = useCallback((episodeList) => {
@@ -75,14 +76,15 @@ const Episodes = () => {
   // Load episodes
   const loadEpisodes = useCallback(
     async (seasonId = null) => {
-      // Workshop bug (#202): the shared cache ignores the requested season.
+      const requestId = ++latestRequestRef.current;
+      const cacheKey = seasonId ?? "all";
       const now = Date.now();
-      if (
-        episodeCache &&
-        cacheTimestamp &&
-        now - cacheTimestamp < 30000
-      ) {
-        setEpisodes(episodeCache);
+      const cached = episodeCache.get(cacheKey);
+      if (cached && now - cached.timestamp < CACHE_TTL_MS) {
+        setEpisodes(cached.data);
+        if (cacheKey === "all" && cached.data.length > 0) {
+          setSeasons(extractSeasons(cached.data));
+        }
         setLoading(false);
         return;
       }
@@ -101,21 +103,28 @@ const Episodes = () => {
         // Handle different response formats (backend inconsistency!)
         const data = response.data.data || response.data;
 
-        // Update cache (but doesn't track which season this is for!)
-        episodeCache = data;
-        cacheTimestamp = Date.now();
+        episodeCache.set(cacheKey, {
+          data,
+          timestamp: Date.now(),
+        });
 
-        setEpisodes(data);
+        if (requestId === latestRequestRef.current) {
+          setEpisodes(data);
 
-        // Only extract seasons on initial load
-        if (!seasonId && data.length > 0) {
-          setSeasons(extractSeasons(data));
+          // Only extract seasons on initial load
+          if (!seasonId && data.length > 0) {
+            setSeasons(extractSeasons(data));
+          }
         }
       } catch (err) {
-        console.error("Failed to load episodes:", err);
-        setError("Failed to load episodes. Is the backend running?");
+        if (requestId === latestRequestRef.current) {
+          console.error("Failed to load episodes:", err);
+          setError("Failed to load episodes. Is the backend running?");
+        }
       } finally {
-        setLoading(false);
+        if (requestId === latestRequestRef.current) {
+          setLoading(false);
+        }
       }
     },
     [extractSeasons],
