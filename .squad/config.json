@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "stateBackend": "local",
+  "defaultNaming": "descriptive",
+  "scope": "team:node"
+}
