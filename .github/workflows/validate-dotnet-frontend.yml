@@ -25,5 +25,5 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
-      - run: dotnet restore dotnet/Frontend/Frontend.csproj
+      - run: dotnet restore dotnet/Frontend/Frontend.csproj --source https://packagefeedproxy.microsoft.io/nuget/v3/index.json
       - run: dotnet build dotnet/Frontend/Frontend.csproj --no-restore --nologo

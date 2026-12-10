@@ -6,7 +6,7 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Write-Host "▶ Starting backend (http://localhost:5265)..." -ForegroundColor Green
 $backendCmd = @"
 cd '$root\Backend'
-dotnet restore --nologo -q
+dotnet restore --nologo -q --source https://packagefeedproxy.microsoft.io/nuget/v3/index.json
 if (-not (dotnet ef --version 2>`$null)) {
     Write-Host '  Installing dotnet-ef tool...'
     dotnet tool install --global dotnet-ef
@@ -35,5 +35,5 @@ if (-not $ready) { Write-Host "  ⚠ Backend may still be starting — check the
 # ── Frontend ──────────────────────────────────────────────────────────────────
 Write-Host "▶ Starting frontend (http://localhost:3000)..." -ForegroundColor Green
 Set-Location "$root\Frontend"
-dotnet restore --nologo -q
+dotnet restore --nologo -q --source https://packagefeedproxy.microsoft.io/nuget/v3/index.json
 dotnet run
